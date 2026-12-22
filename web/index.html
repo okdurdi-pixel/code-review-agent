@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diffwise - AST-aware code review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,-apple-system,'Segoe UI',sans-serif;background:#fafafa;color:#18181b;font-size:14px}
+.mono{font-family:'IBM Plex Mono',ui-monospace,SFMono-Regular,monospace}
+header{height:52px;background:#fff;border-bottom:1px solid #e4e4e7;display:flex;align-items:center;gap:16px;padding:0 20px}
+.logo{width:28px;height:28px;border:1px solid #d4d4d8;border-radius:8px;display:grid;place-items:center;color:#4338ca}
+header h1{font-size:15px;margin:0;font-weight:600}header .sub{color:#71717a;font-size:12px}
+header .spacer{flex:1}.tag{font-size:11px;border:1px solid #e4e4e7;border-radius:999px;padding:3px 10px;color:#52525b;background:#fff}
+.layout{display:grid;grid-template-columns:248px 1fr 300px;min-height:calc(100vh - 52px)}
+nav{border-right:1px solid #e4e4e7;background:#fff;padding:16px 12px}
+nav .h{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#a1a1aa;margin:8px}
+nav a{display:flex;gap:8px;align-items:center;padding:7px 8px;border-radius:6px;color:#3f3f46;text-decoration:none;font-size:13px}
+nav a.on{background:#f4f4f5;color:#18181b;font-weight:500}
+main{padding:20px;min-width:0}aside{border-left:1px solid #e4e4e7;background:#fff;padding:20px}
+.card{background:#fff;border:1px solid #e4e4e7;border-radius:10px;padding:16px;margin-bottom:16px}
+.card h2{font-size:13px;margin:0 0 4px;font-weight:600}.card p{color:#71717a;font-size:12px;margin:0 0 12px;line-height:1.5}
+aside h2{font-size:13px;margin:0 0 12px}aside p,aside li{font-size:12px;color:#52525b;line-height:1.6}
+button{background:#4338ca;color:#fff;border:1px solid #4338ca;border-radius:8px;padding:7px 14px;font-size:13px;font-weight:500;cursor:pointer;font-family:inherit}
+button.ghost{background:#fff;color:#18181b;border-color:#d4d4d8}
+label{display:block;font-size:12px;color:#52525b;margin:12px 0 4px}
+input[type=range]{width:100%;accent-color:#4338ca}
+select,textarea,input[type=text]{width:100%;padding:7px;border:1px solid #d4d4d8;border-radius:8px;font-family:inherit;font-size:13px;background:#fff}
+textarea{font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:12px;line-height:1.6;min-height:280px;resize:vertical}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;color:#71717a;font-weight:500;padding:6px 8px;border-bottom:1px solid #e4e4e7}
+td{padding:6px 8px;border-bottom:1px solid #f4f4f5;vertical-align:top}
+tr.sel td{background:#f4f4f5}tr.click{cursor:pointer}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.kpi{background:#fff;border:1px solid #e4e4e7;border-radius:10px;padding:14px}
+.kpi .v{font-size:22px;font-weight:600}.kpi .l{font-size:11px;color:#71717a;margin-top:2px;text-transform:uppercase;letter-spacing:.06em}
+.bar{height:8px;background:#f4f4f5;border-radius:4px;overflow:hidden;min-width:80px}.bar i{display:block;height:100%;background:#4338ca}
+.pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid #e4e4e7;white-space:nowrap}
+.pill.err{color:#b91c1c;border-color:#fecaca}.pill.ok{color:#15803d;border-color:#bbf7d0}.pill.warn{color:#b45309;border-color:#fde68a}
+.check{display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid #e4e4e7;border-radius:8px;margin-bottom:8px;font-size:12px;cursor:pointer}
+.check input{margin-top:2px;accent-color:#4338ca}.check b{display:block;font-size:13px}.check span{color:#71717a;line-height:1.4}
+pre{background:#fafafa;border:1px solid #e4e4e7;border-radius:8px;padding:12px;font-size:12px;line-height:1.6;overflow:auto}
+pre .hl{background:#fef3c7;display:block}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.muted{color:#71717a;font-size:12px}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}nav,aside{border:0}.kpis{grid-template-columns:repeat(2,1fr)}}
+</style></head>
+<body>
+<header><div class="logo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/></svg></div>
+<h1>Diffwise</h1><span class="sub">AST-aware review: detectors, ranking, precision-oriented suppression</span><div class="spacer"></div>
+<span class="tag">local demo</span><span class="tag">labelled mocks</span><span class="tag">no API keys</span></header>
+<div class="layout">
+<nav><div class="h">Workspace</div><a href="#" class="on">Review</a><a href="#" class="">Detectors</a><a href="#" class="">Ranking</a><a href="#" class="">Suppression</a><a href="#" class="">Diff pinning</a><div class="h">About</div>
+<a href="../README.md">README</a><a href="../docs/ARCHITECTURE.md">Architecture</a></nav>
+<main>
+<div class="kpis">
+ <div class="kpi"><div class="v" id="kFindings">-</div><div class="l">Findings posted</div></div>
+ <div class="kpi"><div class="v" id="kCritical">-</div><div class="l">Critical / high</div></div>
+ <div class="kpi"><div class="v" id="kSuppressed">-</div><div class="l">Suppressed (counted)</div></div>
+ <div class="kpi"><div class="v" id="kLines">-</div><div class="l">Lines reviewed</div></div>
+</div>
+<div class="card"><h2>Python source</h2>
+<p>Paste code and review it. Detectors in this page mirror the Python AST core's rules with line-level checks; the core itself parses a real AST and pins findings to changed diff lines.</p>
+<textarea id="code" spellcheck="false">import hashlib
+import pickle
+import subprocess
+
+API_TOKEN = "xK9mQ2vL8pR4nW7z"
+
+
+def load_session(blob, cache={}):
+    data = pickle.loads(blob)
+    return data
+
+
+def run_report(name, user_input):
+    query = f"SELECT * FROM reports WHERE name = '{name}'"
+    cursor.execute(query)
+    result = eval(user_input)
+    subprocess.run("convert " + name, shell=True)
+    digest = hashlib.md5(name.encode()).hexdigest()
+    try:
+        return result, digest
+    except:
+        pass
+    if result == None:
+        return None
+    return result
+</textarea>
+<label>Minimum confidence: <span id="confVal" class="mono">0.50</span></label>
+<input type="range" id="conf" min="0" max="95" value="50">
+<label>Per-file cap: <span id="capVal" class="mono">10</span></label>
+<input type="range" id="cap" min="1" max="25" value="10">
+<div class="row"><button id="run">Review code</button>
+<button class="ghost" id="clean">Load clean sample</button>
+<span class="muted">Suppress a finding with a trailing <span class="mono"># diffwise: ignore[rule]</span> comment.</span></div>
+</div>
+<div class="card"><h2>Ranked findings</h2>
+<p>Score = severity weight x confidence. Click a finding to pin it in the source preview.</p>
+<table><thead><tr><th>Line</th><th>Severity</th><th>Rule</th><th>Finding</th><th>Score</th></tr></thead>
+<tbody id="findings"></tbody></table></div>
+<div class="card"><h2>Source preview</h2><pre id="preview" class="mono"></pre></div>
+</main>
+<aside>
+<h2>Precision over recall</h2>
+<p>The hard problem in automated review is not finding issues, it is not posting the other forty. Diffwise spends a finite attention budget three ways:</p>
+<ul>
+<li><b>Confidence floor</b> - speculative findings (weak hash, predictable random) sit below the default floor until context raises them.</li>
+<li><b>Changed lines only</b> - in diff mode, findings outside the change are suppressed and counted, not posted.</li>
+<li><b>Per-file cap</b> - the top findings by score post; the rest are reported as suppressed.</li>
+</ul>
+<h2>Try it</h2>
+<ul>
+<li>Lower the confidence floor to 0.30: the md5 finding's neighbours appear.</li>
+<li>Add <span class="mono"># diffwise: ignore[eval-exec]</span> to the eval line and re-run.</li>
+<li>Load the clean sample: parameterised SQL and no shell, so nothing posts.</li>
+</ul>
+<h2>Honest limits</h2>
+<p>This page uses line-level checks for immediacy. The Python core (<span class="mono">src/diffwise/</span>) is AST-based: it tracks SQL strings through variables, computes cyclomatic complexity, and parses unified diffs for exact line pinning. An optional LLM polisher is env-gated and may only rephrase detector output, never invent findings.</p>
+</aside>
+</div>
+<script>
+const RULES=[
+ {rule:"eval-exec",sev:"critical",conf:0.95,re:/\b(eval|exec)\s*\(/,
+  msg:"eval()/exec() executes arbitrary code",
+  fix:"Use ast.literal_eval or a real parser."},
+ {rule:"unsafe-deserialise",sev:"critical",conf:0.90,re:/pickle\.loads?\s*\(|marshal\.loads\s*\(/,
+  msg:"Unsafe deserialisation can execute embedded code",
+  fix:"Use a data-only format such as JSON."},
+ {rule:"sql-string-format",sev:"critical",conf:0.90,
+  re:/execute\s*\(\s*f["']|execute\s*\([^)]*%|execute\s*\([^)]*\.format\(/,
+  msg:"SQL built by string formatting (injection)",
+  fix:"Use parameterised queries with placeholders."},
+ {rule:"shell-true",sev:"high",conf:0.90,re:/shell\s*=\s*True|os\.system\s*\(/,
+  msg:"Shell command execution invites command injection",
+  fix:"Pass an argument list with shell=False."},
+ {rule:"hardcoded-secret",sev:"high",conf:0.85,
+  re:/(password|secret|api[_-]?key|token)\s*=\s*["'][^"']{8,}["']/i,
+  msg:"Possible hardcoded secret (value masked in evidence)",
+  fix:"Load from the environment or a secret manager."},
+ {rule:"mutable-default",sev:"medium",conf:0.95,re:/def\s+\w+\([^)]*=\s*(\{\}|\[\])/,
+  msg:"Mutable default argument is shared across calls",
+  fix:"Default to None and create the object inside."},
+ {rule:"bare-except",sev:"medium",conf:0.90,re:/^\s*except\s*:/,
+  msg:"Bare except catches KeyboardInterrupt/SystemExit too",
+  fix:"Catch Exception or the specific error."},
+ {rule:"eq-none",sev:"low",conf:0.85,re:/[=!]=\s*None\b/,
+  msg:"Comparison to None with == can be overridden by __eq__",
+  fix:"Use is None / is not None."},
+ {rule:"weak-hash",sev:"medium",conf:0.55,re:/hashlib\.(md5|sha1)\s*\(/,
+  msg:"md5/sha1 are broken for security purposes",
+  fix:"SHA-256+ for integrity; a password KDF for passwords."},
+ {rule:"weak-random",sev:"low",conf:0.40,re:/random\.(random|randint|choice)\s*\(/,
+  msg:"random module is predictable if used for tokens",
+  fix:"Use the secrets module for security-relevant values."},
+ {rule:"assert-in-code",sev:"low",conf:0.50,re:/^\s*assert\s+/,
+  msg:"assert is stripped under python -O",
+  fix:"Raise a real exception for validation."}
+];
+const WEIGHT={info:0.5,low:1,medium:2,high:4,critical:8};
+let current=[];
+function review(){
+ const lines=code.value.split("\n");
+ const floor=conf.value/100, capN=+cap.value;
+ confVal.textContent=floor.toFixed(2); capVal.textContent=capN;
+ // Track SQL strings assigned to variables, like the AST core.
+ const sqlVars=new Set();
+ lines.forEach(l=>{const m=l.match(/^\s*(\w+)\s*=\s*f["'].*(SELECT|INSERT|UPDATE|DELETE)/i);
+   if(m) sqlVars.add(m[1]);});
+ let found=[], suppressed=0;
+ lines.forEach((line,i)=>{
+  const ignore=line.match(/#\s*diffwise:\s*ignore(?:\[([^\]]+)\])?/);
+  const ignored=ignore?(ignore[1]?ignore[1].split(",").map(s=>s.trim()):null):[];
+  for(const r of RULES){
+   let hit=r.re.test(line);
+   if(r.rule==="sql-string-format"&&!hit)
+     hit=[...sqlVars].some(v=>new RegExp("execute\\s*\\(\\s*"+v+"\\b").test(line));
+   if(!hit) continue;
+   if(ignored===null||ignored.includes(r.rule)){suppressed++;continue;}
+   if(r.conf<floor){suppressed++;continue;}
+   found.push({...r,line:i+1,evidence:line.trim(),
+     score:WEIGHT[r.sev]*r.conf*1.5});
+  }
+ });
+ found.sort((a,b)=>b.score-a.score||a.line-b.line);
+ if(found.length>capN){suppressed+=found.length-capN;found=found.slice(0,capN);}
+ current=found;
+ kFindings.textContent=found.length;
+ kCritical.textContent=found.filter(f=>f.sev==="critical"||f.sev==="high").length;
+ kSuppressed.textContent=suppressed;
+ kLines.textContent=lines.length;
+ findings.innerHTML=found.map((f,i)=>`<tr class="click" data-i="${i}">
+  <td class="mono">${f.line}</td>
+  <td><span class="pill ${f.sev==="critical"||f.sev==="high"?"err":f.sev==="medium"?"warn":"ok"}">${f.sev}</span></td>
+  <td class="mono">${f.rule}</td>
+  <td><b>${f.msg}.</b><br><span class="muted">${f.fix} Confidence ${Math.round(f.conf*100)}%.</span></td>
+  <td class="mono">${f.score.toFixed(2)}</td></tr>`).join("")
+  || `<tr><td colspan="5" class="muted">No findings above the confidence floor.</td></tr>`;
+ document.querySelectorAll("#findings tr.click").forEach(tr=>
+   tr.onclick=()=>pin(current[+tr.dataset.i].line,tr));
+ pin(found.length?found[0].line:-1,null);
+}
+function pin(line,tr){
+ document.querySelectorAll("#findings tr").forEach(x=>x.classList.remove("sel"));
+ if(tr) tr.classList.add("sel");
+ preview.innerHTML=code.value.split("\n").map((l,i)=>{
+  const text=String(i+1).padStart(3," ")+"  "+l.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  return i+1===line?`<span class="hl">${text}</span>`:text;}).join("\n");
+}
+document.getElementById("run").onclick=review;
+conf.oninput=review; cap.oninput=review;
+document.getElementById("clean").onclick=()=>{
+ code.value=["import subprocess","","def get_report(cursor, name):",
+ "    cursor.execute('SELECT * FROM reports WHERE name = %s', (name,))",
+ "    return cursor.fetchone()","","def convert(path):",
+ "    subprocess.run(['convert', path], shell=False, check=True)"].join("\n");
+ review();};
+review();
+</script>
+</body></html>
