@@ -178,7 +178,7 @@ class Detector:
             pass
 
     def check_compare(self, node: ast.Compare) -> None:
-        for op, comparator in zip(node.ops, node.comparators):
+        for op, comparator in zip(node.ops, node.comparators, strict=False):
             if isinstance(op, (ast.Eq, ast.NotEq)) and (
                     _is_const(comparator, None) or _is_const(node.left, None)):
                 self.add("eq-none", "bug", "low", 0.85, node.lineno,

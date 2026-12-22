@@ -10,8 +10,7 @@ from diffwise.ast_analysis import analyse_functions, parse_source
 from diffwise.detectors import detect
 from diffwise.diffparse import language_of, parse_diff
 from diffwise.ranking import ReviewConfig, inline_suppressions, score
-from diffwise.review import (ProviderCommentPolisher, render_json,
-                             review_diff, review_source)
+from diffwise.review import ProviderCommentPolisher, render_json, review_diff, review_source
 
 SAMPLE_DIFF = """diff --git a/app.py b/app.py
 --- a/app.py
